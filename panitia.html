@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#11130f">
+<title>Panel Panitia — Bukti Pembayaran WTC III</title>
+<style>
+:root{--bg:#10120f;--panel:#191d18;--panel2:#20251f;--text:#f5f5ef;--muted:#b9beb3;--gold:#e6c66a;--green:#8cc89a;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{width:min(760px,calc(100% - 28px));margin:24px auto 60px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.eyebrow{color:var(--gold);font-size:11px;letter-spacing:.2em;font-weight:800}
+h1{font-size:24px;margin:6px 0 4px}
+.muted{color:var(--muted);font-size:12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--panel2);color:var(--text);font-weight:700;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.btn.gold{background:var(--gold);color:#191a13;border:0}
+.hintbar{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 15px;margin-bottom:16px;font-size:12px;color:var(--muted)}
+.hintbar b{color:var(--gold)}
+.count{font-weight:800;color:var(--text)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px 16px;margin-bottom:12px}
+.card .name{font-size:15px;font-weight:800}
+.rows{margin-top:9px;display:grid;gap:6px}
+.kv{display:flex;justify-content:space-between;gap:14px;align-items:baseline}
+.kv .k{color:var(--muted);font-size:12px;flex:0 0 auto}
+.kv .v{text-align:right;font-size:13px;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.file{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--green)}
+.badge{display:inline-block;padding:3px 9px;border-radius:99px;background:#393323;color:var(--gold);font-size:10px;font-weight:800;letter-spacing:.06em}
+.empty{text-align:center;padding:46px 20px;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:14px}
+.error{color:#ef9b91}
+footer{margin-top:26px;font-size:11px;color:var(--muted);text-align:center}
+a{color:var(--gold)}
+
+/* === Perbaikan layar kecil === */
+html,body{overflow-x:hidden}
+.wrap{min-width:0;max-width:100%}
+.hintbar,.card,footer,.top{min-width:0;max-width:100%}
+.hintbar,footer{overflow-wrap:anywhere}
+.btn{max-width:100%;white-space:normal}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">TIKET WTC III · WHITE TIGER COMPETITION III</div>
+      <h1>Panel Panitia — Bukti Pembayaran</h1>
+      <div class="muted">Data masuk otomatis dari Google Sheets. Foto bukti ada di folder Google Drive.</div>
+    </div>
+    <div class="actions">
+      <button class="btn gold" id="refresh">Muat ulang</button>
+      <button class="btn" id="export">Unduh CSV</button>
+      <a class="btn" href="index.html">Halaman pembeli</a>
+    </div>
+  </header>
+
+  <div class="hintbar">
+    <b>Cara baca:</b> kolom <span class="badge">FOTO</span> hanya berisi nama file.
+    Buka folder Google Drive untuk melihat file gambarnya:
+    <a href="https://drive.google.com/drive/folders/18yFrlYnDRCgifdn7GN-vcbb4yXF6njM6" target="_blank" rel="noopener">Folder Bukti Pembayaran</a>.
+    <div style="margin-top:6px"><span class="count" id="count">0</span> pesanan tercatat · diperbarui otomatis tiap 20 detik.</div>
+  </div>
+
+  <div id="list"><div class="empty">Memuat data…</div></div>
+
+  <footer>
+    Halaman ini hanya untuk panitia. Pastikan dana benar-benar masuk sebelum menganggap pembayaran valid.
+  </footer>
+</main>
+
+<script>
+const APPSCRIPT_URL="https://script.google.com/macros/s/AKfycbzzupPwW6tLZGHLmGNvw2kAwGFNSXxaOanjoQ4K-RMtRSS7ZCY_scK-CZrsqqQiFOZF/exec";
+const $=id=>document.getElementById(id);
+let rows=[];
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+async function load(){
+  try{
+    const ctrl=new AbortController();
+    const timer=setTimeout(()=>ctrl.abort(),8000);
+    const r=await fetch(APPSCRIPT_URL+'?t='+Date.now(),{cache:'no-store',signal:ctrl.signal});
+    clearTimeout(timer);
+    const data=await r.json();
+    rows=Array.isArray(data)?data:[];
+  }catch(e){
+    rows=[];
+    $('list').innerHTML='<div class="empty error">Gagal memuat data. Cek koneksi lalu klik Muat ulang.</div>';
+    return;
+  }
+  render();
+}
+
+function render(){
+  $('count').textContent=rows.length;
+  if(!rows.length){
+    $('list').innerHTML='<div class="empty">Belum ada pesanan masuk.<br>Tunggu pembeli mengirim bukti, lalu muat ulang.</div>';
+    return;
+  }
+  $('list').innerHTML=rows.map(r=>{
+    const nama=r[0]||'-', qty=r[1]??'-', tanggal=r[2]||'-', file=r[3]||'(tidak ada file foto)';
+    return `<div class="card">
+      <div class="name">${esc(nama)}</div>
+      <div class="rows">
+        <div class="kv"><span class="k">Jumlah tiket</span><span class="v">${esc(qty)}</span></div>
+        <div class="kv"><span class="k">Tanggal kirim</span><span class="v">${esc(tanggal)}</span></div>
+        <div class="kv"><span class="k">File foto (Drive)</span><span class="v file">${esc(file)}</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+$('refresh').onclick=load;
+$('export').onclick=()=>{
+  const head=['NAMA PEMBELI','JUMLAH TIKET','TANGGAL','FOTO (NAMA FILE)'];
+  const csv=[head,...rows.map(r=>[r[0]||'',r[1]||'',r[2]||'',r[3]||''])].map(line=>line.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download='bukti-pembayaran-wtc3.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+load();
+setInterval(load,20000);
+</script>
+</body>
+</html>
